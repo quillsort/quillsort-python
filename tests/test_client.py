@@ -1,0 +1,55 @@
+import json
+
+import httpx
+import pytest
+
+import quillsort
+from quillsort import Client, NotFoundError
+
+
+def make_client(handler, **kwargs):
+    return Client("qs_live_testkey", transport=httpx.MockTransport(handler), **kwargs)
+
+
+def test_requires_a_key(monkeypatch):
+    monkeypatch.delenv("QUILLSORT_API_KEY", raising=False)
+    with pytest.raises(ValueError):
+        Client()
+
+
+def test_sends_bearer_key_and_user_agent():
+    seen = {}
+
+    def handler(request):
+        seen["auth"] = request.headers["Authorization"]
+        seen["ua"] = request.headers["User-Agent"]
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"key": {"type": "live"}, "firm": {"name": "Example LLP"}})
+
+    me = make_client(handler).me()
+    assert me["firm"]["name"] == "Example LLP"
+    assert seen["auth"] == "Bearer qs_live_testkey"
+    assert seen["ua"] == f"quillsort-python/{quillsort.__version__}"
+    assert seen["url"] == "https://api.quillsort.com/v2/me"
+
+
+def test_follows_cursors_until_has_more_is_false():
+    pages = {
+        None: {"data": [{"id": 3}, {"id": 2}], "total": 3, "has_more": True, "next_cursor": "c1"},
+        "c1": {"data": [{"id": 1}], "total": 3, "has_more": False, "next_cursor": None},
+    }
+
+    def handler(request):
+        return httpx.Response(200, json=pages[request.url.params.get("cursor")])
+
+    assert [m["id"] for m in make_client(handler).matters(limit=2)] == [3, 2, 1]
+
+
+def test_errors_carry_code_and_request_id():
+    def handler(request):
+        return httpx.Response(404, json={"error": {"code": "not_found", "message": "Matter not found.", "request_id": "r1"}})
+
+    with pytest.raises(NotFoundError) as e:
+        make_client(handler).matter(1)
+    assert e.value.code == "not_found"
+    assert e.value.request_id == "r1"

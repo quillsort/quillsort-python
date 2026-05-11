@@ -1,0 +1,105 @@
+"""HTTP client for the Quillsort API (v2)."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Iterator, Optional
+
+import httpx
+
+from ._version import __version__
+from .errors import APIError, raise_for_error
+from .pagination import iterate_pages
+
+DEFAULT_BASE_URL = "https://api.quillsort.com/v2"
+
+
+class Client:
+    """A client bound to one API key (and so to one firm).
+
+    >>> qs = Client()  # reads QUILLSORT_API_KEY
+    >>> qs.me()["firm"]["name"]
+    """
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        *,
+        base_url: Optional[str] = None,
+        timeout: float = 30.0,
+        transport: Optional[httpx.BaseTransport] = None,
+    ) -> None:
+        api_key = api_key or os.environ.get("QUILLSORT_API_KEY")
+        if not api_key:
+            raise ValueError("Pass api_key or set QUILLSORT_API_KEY.")
+        self.base_url = (base_url or os.environ.get("QUILLSORT_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self._http = httpx.Client(
+            base_url=self.base_url,
+            timeout=timeout,
+            transport=transport,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "User-Agent": f"quillsort-python/{__version__}",
+                "Accept": "application/json",
+            },
+        )
+
+    def close(self) -> None:
+        self._http.close()
+
+    def __enter__(self) -> "Client":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    # -- transport ---------------------------------------------------------
+
+    def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+        response = self._http.request(method, path, **kwargs)
+        raise_for_error(response)
+        return response.json()
+
+    def _get(self, path: str, **params: Any) -> Any:
+        return self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
+
+    # -- key and firm ------------------------------------------------------
+
+    def me(self) -> dict:
+        """The key in use and the firm it belongs to."""
+        return self._get("/me")
+
+    def firm(self, firm_id: str) -> dict:
+        return self._get(f"/firms/{firm_id}")
+
+    # -- matters -----------------------------------------------------------
+
+    def matters(self, *, limit: int = 25) -> Iterator[dict]:
+        """Every matter, newest first. Pages are fetched as you iterate."""
+        return iterate_pages(lambda cursor: self._get("/matters", limit=limit, cursor=cursor))
+
+    def matter(self, matter_id: int) -> dict:
+        return self._get(f"/matters/{matter_id}")
+
+    def custodians(self, matter_id: int) -> list:
+        return self._get(f"/matters/{matter_id}/custodians")["data"]
+
+    def productions(self, matter_id: int) -> list:
+        return self._get(f"/matters/{matter_id}/productions")["data"]
+
+    def holds(self, matter_id: int) -> list:
+        return self._get(f"/matters/{matter_id}/holds")["data"]
+
+    def privilege_log(self, matter_id: int, *, limit: int = 50) -> Iterator[dict]:
+        return iterate_pages(lambda cursor: self._get(f"/matters/{matter_id}/privilege-log", limit=limit, cursor=cursor))
+
+    # -- documents ---------------------------------------------------------
+
+    def documents(self, matter_id: int, *, limit: int = 50) -> Iterator[dict]:
+        return iterate_pages(lambda cursor: self._get(f"/matters/{matter_id}/documents", limit=limit, cursor=cursor))
+
+    def document(self, document_id: int) -> dict:
+        return self._get(f"/documents/{document_id}")
+
+
+__all__ = ["Client", "APIError", "DEFAULT_BASE_URL"]

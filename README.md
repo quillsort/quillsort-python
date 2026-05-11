@@ -1,0 +1,41 @@
+# quillsort-python
+
+Python client for the [Quillsort API](https://docs.quillsort.com/) (v2).
+
+```bash
+pip install "git+https://github.com/quillsort/quillsort-python"
+```
+
+## Usage
+
+Keys are created by a firm administrator under **Settings → API keys** and are bound to one firm.
+
+```python
+from quillsort import Client
+
+qs = Client()  # reads QUILLSORT_API_KEY
+
+print(qs.me()["firm"]["name"])
+
+for matter in qs.matters():
+    print(matter["number"], matter["caption"])
+```
+
+## Errors and rate limits
+
+Errors raise `quillsort.APIError` (or `AuthenticationError`, `NotFoundError`, `RateLimitError`) with the
+API's `code`, `message` and `request_id`. Quote the request ID when you contact support.
+
+## Configuration
+
+| Setting | Argument | Environment |
+|---|---|---|
+| API key | `api_key` | `QUILLSORT_API_KEY` |
+| Base URL | `base_url` | `QUILLSORT_BASE_URL` (default `https://api.quillsort.com/v2`) |
+| Timeout | `timeout` | |
+
+API v1 is deprecated and not supported by this client.
+
+## License
+
+MIT

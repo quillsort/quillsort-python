@@ -19,6 +19,9 @@ print(qs.me()["firm"]["name"])
 
 for matter in qs.matters():
     print(matter["number"], matter["caption"])
+
+for hit in qs.search(10482, "(delay* OR late) AND shipment*"):
+    print(hit["control_number"], hit["title"])
 ```
 
 ## Errors and rate limits

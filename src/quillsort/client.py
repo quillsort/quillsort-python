@@ -101,5 +101,21 @@ class Client:
     def document(self, document_id: int) -> dict:
         return self._get(f"/documents/{document_id}")
 
+    def document_text(self, document_id: int) -> str:
+        """Extracted text, or an empty string when the document has none."""
+        return self._get(f"/documents/{document_id}/text").get("text") or ""
+
+    def search(self, matter_id: int, query: str, *, limit: int = 25) -> Iterator[dict]:
+        """Boolean search within one matter, for example ``(delay* OR late) AND shipment*``."""
+        body = {"query": query, "limit": limit}
+        return iterate_pages(
+            lambda cursor: self._request(
+                "POST",
+                f"/matters/{matter_id}/search",
+                json=body,
+                params={"cursor": cursor} if cursor else None,
+            )
+        )
+
 
 __all__ = ["Client", "APIError", "DEFAULT_BASE_URL"]

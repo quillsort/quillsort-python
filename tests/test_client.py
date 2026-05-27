@@ -53,3 +53,18 @@ def test_errors_carry_code_and_request_id():
         make_client(handler).matter(1)
     assert e.value.code == "not_found"
     assert e.value.request_id == "r1"
+
+
+def test_search_posts_the_query_and_pages_by_cursor():
+    calls = []
+
+    def handler(request):
+        calls.append((request.method, request.url.path, json.loads(request.content), request.url.params.get("cursor")))
+        if len(calls) == 1:
+            return httpx.Response(200, json={"data": [{"id": 9}], "has_more": True, "next_cursor": "n"})
+        return httpx.Response(200, json={"data": [{"id": 8}], "has_more": False})
+
+    hits = list(make_client(handler).search(12, "late AND shipment*", limit=1))
+    assert [h["id"] for h in hits] == [9, 8]
+    assert calls[0] == ("POST", "/v2/matters/12/search", {"query": "late AND shipment*", "limit": 1}, None)
+    assert calls[1][3] == "n"

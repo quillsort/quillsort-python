@@ -29,6 +29,8 @@ for hit in qs.search(10482, "(delay* OR late) AND shipment*"):
 Errors raise `quillsort.APIError` (or `AuthenticationError`, `NotFoundError`, `RateLimitError`) with the
 API's `code`, `message` and `request_id`. Quote the request ID when you contact support.
 
+A `429` is retried up to `max_retries` times (default 3), waiting for the time in `Retry-After`.
+
 ## Configuration
 
 | Setting | Argument | Environment |

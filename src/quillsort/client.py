@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from typing import Any, Iterator, Optional
 
 import httpx
@@ -12,6 +13,7 @@ from .errors import APIError, raise_for_error
 from .pagination import iterate_pages
 
 DEFAULT_BASE_URL = "https://api.quillsort.com/v2"
+MAX_RETRY_AFTER = 120.0
 
 
 class Client:
@@ -27,12 +29,14 @@ class Client:
         *,
         base_url: Optional[str] = None,
         timeout: float = 30.0,
+        max_retries: int = 3,
         transport: Optional[httpx.BaseTransport] = None,
     ) -> None:
         api_key = api_key or os.environ.get("QUILLSORT_API_KEY")
         if not api_key:
             raise ValueError("Pass api_key or set QUILLSORT_API_KEY.")
         self.base_url = (base_url or os.environ.get("QUILLSORT_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.max_retries = max_retries
         self._http = httpx.Client(
             base_url=self.base_url,
             timeout=timeout,
@@ -56,9 +60,15 @@ class Client:
     # -- transport ---------------------------------------------------------
 
     def _request(self, method: str, path: str, **kwargs: Any) -> Any:
-        response = self._http.request(method, path, **kwargs)
-        raise_for_error(response)
-        return response.json()
+        attempt = 0
+        while True:
+            response = self._http.request(method, path, **kwargs)
+            if response.status_code == 429 and attempt < self.max_retries:
+                attempt += 1
+                time.sleep(_retry_after(response, attempt))
+                continue
+            raise_for_error(response)
+            return response.json()
 
     def _get(self, path: str, **params: Any) -> Any:
         return self._request("GET", path, params={k: v for k, v in params.items() if v is not None})
@@ -116,6 +126,14 @@ class Client:
                 params={"cursor": cursor} if cursor else None,
             )
         )
+
+
+def _retry_after(response: httpx.Response, attempt: int) -> float:
+    try:
+        seconds = float(response.headers.get("Retry-After", ""))
+    except ValueError:
+        seconds = 2.0 ** attempt
+    return min(max(seconds, 0.0), MAX_RETRY_AFTER)
 
 
 __all__ = ["Client", "APIError", "DEFAULT_BASE_URL"]

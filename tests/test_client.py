@@ -5,6 +5,7 @@ import pytest
 
 import quillsort
 from quillsort import Client, NotFoundError
+from quillsort import RateLimitError
 
 
 def make_client(handler, **kwargs):
@@ -68,3 +69,24 @@ def test_search_posts_the_query_and_pages_by_cursor():
     assert [h["id"] for h in hits] == [9, 8]
     assert calls[0] == ("POST", "/v2/matters/12/search", {"query": "late AND shipment*", "limit": 1}, None)
     assert calls[1][3] == "n"
+
+
+def test_retries_429_after_retry_after(monkeypatch):
+    slept = []
+    monkeypatch.setattr("quillsort.client.time.sleep", slept.append)
+    responses = iter([
+        httpx.Response(429, headers={"Retry-After": "7"}, json={"error": {"code": "rate_limited", "message": "slow down"}}),
+        httpx.Response(200, json={"id": 1}),
+    ])
+    assert make_client(lambda r: next(responses)).matter(1) == {"id": 1}
+    assert slept == [7.0]
+
+
+def test_gives_up_after_max_retries(monkeypatch):
+    monkeypatch.setattr("quillsort.client.time.sleep", lambda s: None)
+
+    def handler(request):
+        return httpx.Response(429, headers={"Retry-After": "1"}, json={"error": {"code": "rate_limited", "message": "x"}})
+
+    with pytest.raises(RateLimitError):
+        make_client(handler, max_retries=2).matter(1)

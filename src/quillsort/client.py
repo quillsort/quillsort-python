@@ -127,6 +127,38 @@ class Client:
             )
         )
 
+    # -- exports and jobs --------------------------------------------------
+
+    def create_export(
+        self,
+        matter_id: int,
+        *,
+        format: str = "production",
+        include: Optional[list] = None,
+        slip_sheet_template: Optional[str] = None,
+    ) -> dict:
+        """Start an export. Returns the job; poll it with :meth:`job` or :meth:`wait`."""
+        body: dict = {"format": format}
+        if include:
+            body["include"] = list(include)
+        if slip_sheet_template is not None:
+            body["slip_sheet_template"] = slip_sheet_template
+        return self._request("POST", f"/matters/{matter_id}/exports", json=body)
+
+    def job(self, job_id: str) -> dict:
+        return self._get(f"/jobs/{job_id}")
+
+    def wait(self, job_id: str, *, interval: float = 15.0, timeout: float = 3600.0) -> dict:
+        """Poll a job until it completes or fails. Polling faster than every few seconds is rate limited."""
+        deadline = time.monotonic() + timeout
+        while True:
+            job = self.job(job_id)
+            if job["status"] in ("completed", "failed"):
+                return job
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"job {job_id} still {job['status']} after {timeout:.0f}s")
+            time.sleep(max(interval, 5.0))
+
 
 def _retry_after(response: httpx.Response, attempt: int) -> float:
     try:

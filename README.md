@@ -24,6 +24,17 @@ for hit in qs.search(10482, "(delay* OR late) AND shipment*"):
     print(hit["control_number"], hit["title"])
 ```
 
+### Exports
+
+```python
+job = qs.create_export(10482, format="production", include=["natives", "text", "loadfiles"])
+job = qs.wait(job["job_id"])
+for part in job["result"]["parts"]:
+    print(part["file_name"], part["url"])
+```
+
+Transfer links expire; download them soon after the job completes.
+
 ## Errors and rate limits
 
 Errors raise `quillsort.APIError` (or `AuthenticationError`, `NotFoundError`, `RateLimitError`) with the

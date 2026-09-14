@@ -90,3 +90,13 @@ def test_gives_up_after_max_retries(monkeypatch):
 
     with pytest.raises(RateLimitError):
         make_client(handler, max_retries=2).matter(1)
+
+
+def test_wait_polls_until_the_job_completes(monkeypatch):
+    monkeypatch.setattr("quillsort.client.time.sleep", lambda s: None)
+    states = iter(["queued", "processing", "completed"])
+
+    def handler(request):
+        return httpx.Response(200, json={"id": "job_x", "status": next(states)})
+
+    assert make_client(handler).wait("job_x")["status"] == "completed"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (2026-09-16)
+
+- `create_export()`, `job()` and `wait()` for asynchronous exports.
+
 ## 0.2.0 (2026-06-15)
 
 - Retry `429` responses, honouring `Retry-After`.

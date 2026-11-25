@@ -159,6 +159,24 @@ class Client:
                 raise TimeoutError(f"job {job_id} still {job['status']} after {timeout:.0f}s")
             time.sleep(max(interval, 5.0))
 
+    # -- collections and imports (beta) ------------------------------------
+
+    def collect(self, matter_id: int, source_url: str, *, custodian: Optional[str] = None) -> dict:
+        """Collect from a shared link (file, folder or archive) into a matter."""
+        body = {"source_url": source_url}
+        if custodian:
+            body["custodian"] = custodian
+        return self._request("POST", f"/matters/{matter_id}/collections", json=body)
+
+    def import_load_file(self, matter_id: int, xml: bytes) -> dict:
+        """Import an EDRM XML 1.2 load file."""
+        return self._request(
+            "POST",
+            f"/matters/{matter_id}/imports",
+            content=xml,
+            headers={"Content-Type": "application/xml"},
+        )
+
 
 def _retry_after(response: httpx.Response, attempt: int) -> float:
     try:

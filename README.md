@@ -35,6 +35,15 @@ for part in job["result"]["parts"]:
 
 Transfer links expire; download them soon after the job completes.
 
+### Collections and imports (beta)
+
+```python
+qs.collect(10482, "https://files.example.com/s/q3c9", custodian="J. Doe")
+
+with open("VOL001.xml", "rb") as f:
+    qs.import_load_file(10482, f.read())
+```
+
 ## Errors and rate limits
 
 Errors raise `quillsort.APIError` (or `AuthenticationError`, `NotFoundError`, `RateLimitError`) with the

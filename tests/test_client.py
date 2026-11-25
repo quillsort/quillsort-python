@@ -100,3 +100,16 @@ def test_wait_polls_until_the_job_completes(monkeypatch):
         return httpx.Response(200, json={"id": "job_x", "status": next(states)})
 
     assert make_client(handler).wait("job_x")["status"] == "completed"
+
+
+def test_import_sends_the_load_file_as_xml():
+    seen = {}
+
+    def handler(request):
+        seen["type"] = request.headers["Content-Type"]
+        seen["body"] = request.content
+        return httpx.Response(202, json={"job_id": "job_y", "type": "import", "status": "queued"})
+
+    job = make_client(handler).import_load_file(4, b"<Root/>")
+    assert job["job_id"] == "job_y"
+    assert seen == {"type": "application/xml", "body": b"<Root/>"}

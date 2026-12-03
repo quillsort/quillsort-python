@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 (2026-12-03)
+
+- `collect()` and `import_load_file()` for the collections and imports beta.
+
 ## 0.3.0 (2026-09-16)
 
 - `create_export()`, `job()` and `wait()` for asynchronous exports.
